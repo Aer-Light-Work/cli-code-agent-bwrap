@@ -22,7 +22,11 @@ SBX_ENV=(SBX_NPM_REGISTRY)
 # provided for convenience.
 # Use an argv array instead of a shell string: SBX_NPM_REGISTRY is passed as a
 # single argument, never re-parsed by bash -c.
-SBX_INSTALL_ARGV=(npm install -g --prefix /sbxhome/.local)
+# --allow-scripts is required on npm 11+ (e.g. npm 12): newer npm blocks the
+# package's postinstall by default (allowScripts allow-list), which downloads
+# the platform-native binary. Without it the CLI fails at runtime with
+# "claude native binary not installed". Older npm ignores this flag safely.
+SBX_INSTALL_ARGV=(npm install -g --prefix /sbxhome/.local --allow-scripts=@anthropic-ai/claude-code)
 if [[ -n ${SBX_NPM_REGISTRY:-} ]]; then
   if [[ $SBX_NPM_REGISTRY =~ ^[A-Za-z0-9._~:/?#@%+=,-]+$ ]]; then
     SBX_INSTALL_ARGV+=("--registry=$SBX_NPM_REGISTRY")
