@@ -12,14 +12,14 @@ if command -v bats >/dev/null 2>&1; then
 fi
 printf 'bats not found; using built-in minimal runner\n'
 
+# output/status in run() are consumed by the generated test functions below.
+# shellcheck disable=SC2034
 run() {
   local rc=0
-  # output/status are consumed by the generated test functions below.
-  # shellcheck disable=SC2034
   output=$("$@" 2>&1) || rc=$?
   status=$rc
-  # shellcheck enable=SC2034
 }
+# shellcheck enable=SC2034
 setup() { :; }
 teardown() { :; }
 
