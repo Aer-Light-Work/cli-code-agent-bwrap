@@ -87,12 +87,12 @@ and network restrictions):
 |---|---|
 | claude | `npm install -g --prefix /sbxhome/.local @anthropic-ai/claude-code` |
 | codebuddy | `npm install -g --prefix /sbxhome/.local [--registry=...] @tencent-ai/codebuddy-code` |
-| qoder | No official CLI installer; the wrapper prints a hint (deb-level IDE updates need root outside the sandbox) |
+| qoder | Official script `curl -fsSL https://qoder.cn/install \| bash` (on the host); inside the sandbox `--install` downloads it to `/sbxhome/tmp/qoder-install.sh` first, then runs `bash /sbxhome/tmp/qoder-install.sh --quiet --force` |
 
 Default mode writes to the allowlisted real directories; with `--state-dir`
 everything lands in the state directory. CodeBuddy's registry is passed as a
-single argv item after validation; Claude's npm install likewise resolves
-packages at install time — see [Security notes](#security-notes).
+single argv item after validation; Claude's npm install and Qoder's official
+installer both resolve code at install time — see [Security notes](#security-notes).
 
 ### Read-write allowlist
 
@@ -101,7 +101,7 @@ or `~/.npm`):
 
 | CLI | Read-write paths | Update path |
 |---|---|---|
-| qoder | `~/.qoder-cn`, `~/.qodersec`, `~/.cache/qoder-cn-updater` | `qoderclicn` self-update writes `~/.qodersec/bin` |
+| qoder | `~/.qoder-cn`, `~/.qodersec`, `~/.cache/qoder-cn-updater`, `~/.local/bin` | official installer writes the versioned binary under `~/.qoder-cn/bin` and the `qoderclicn` entry link in `~/.local/bin`; self-update writes `~/.qodersec/bin` |
 | claude | `~/.claude`, `~/.claude.json`, `~/.local/bin`, `~/.local/share/claude`, `~/.local/state/claude`, `~/.config/claude` | native installer / `claude update` writes `~/.local/bin` and `~/.local/share/claude` |
 | codebuddy | `~/.codebuddy`, `~/.local/bin`, `~/.local/lib/node_modules`, `~/.npm/_cacache`, `~/.npm/_logs`, `~/.npm/_npx`, `~/.config/codebuddy` | user-prefix `npm i -g --prefix ~/.local` |
 
@@ -175,7 +175,11 @@ names added with `-e` or `SBX_ENV`.
 - **Supply-chain risk:** Claude's `--install` resolves packages from the npm
   registry; a compromised registry, package or TLS path could deliver malicious
   code. Prefer installing on the host from a source you trust and inspecting
-  what you run.
+  what you run. Qoder's `--install` likewise downloads and executes the official
+  installer from `https://qoder.cn/install` (which redirects to
+  `static.qoder.com.cn`); a compromised host or TLS path could deliver malicious
+  code. Use `--bin` / `$QODER_BIN` with a trusted binary if you prefer not to run
+  a remote script.
 - **Unofficial project:** this is an independent tool, not affiliated with or
   endorsed by the vendors of Qoder, Claude Code or CodeBuddy. All trademarks
   belong to their respective owners; names are used descriptively only. See

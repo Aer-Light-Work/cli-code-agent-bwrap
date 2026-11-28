@@ -75,11 +75,11 @@ overlay 也从 `DIR/home` 挂载。适合「一份干净的独立环境」，或
 |---|---|
 | claude | `npm install -g --prefix /sbxhome/.local @anthropic-ai/claude-code` |
 | codebuddy | `npm install -g --prefix /sbxhome/.local [--registry=...] @tencent-ai/codebuddy-code` |
-| qoder | 无官方 CLI 安装器；脚本给出提示（deb 级 IDE 更新需 root，沙箱外执行） |
+| qoder | 官方脚本 `curl -fsSL https://qoder.cn/install \| bash`（宿主机）；沙箱内 `--install` 先把脚本下载到 `/sbxhome/tmp/qoder-install.sh`，再执行 `bash /sbxhome/tmp/qoder-install.sh --quiet --force` |
 
 默认模式下安装写真实白名单目录；配合 `--state-dir` 则完全落进状态目录。
-CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Claude 也改为通过
-npm 从 registry 拉取包安装，见下方安全说明。
+CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Claude 的 npm 安装与
+Qoder 的官方脚本都在安装时拉取代码，见下方安全说明。
 
 ### 可写白名单（原生更新支持）
 
@@ -87,7 +87,7 @@ npm 从 registry 拉取包安装，见下方安全说明。
 
 | CLI | 读写绑定 | 更新路径 |
 |---|---|---|
-| qoder | `~/.qoder-cn`、`~/.qodersec`、`~/.cache/qoder-cn-updater` | `qoderclicn` 自更新写 `~/.qodersec/bin` |
+| qoder | `~/.qoder-cn`、`~/.qodersec`、`~/.cache/qoder-cn-updater`、`~/.local/bin` | 官方安装器将版本化二进制写到 `~/.qoder-cn/bin`，入口链接写到 `~/.local/bin`；自更新写 `~/.qodersec/bin` |
 | claude | `~/.claude`、`~/.claude.json`、`~/.local/bin`、`~/.local/share/claude`、`~/.local/state/claude`、`~/.config/claude` | 原生安装器/`claude update` 写 `~/.local/bin`、`~/.local/share/claude` |
 | codebuddy | `~/.codebuddy`、`~/.local/bin`、`~/.local/lib/node_modules`、`~/.npm/_cacache`、`~/.npm/_logs`、`~/.npm/_npx`、`~/.config/codebuddy` | user-prefix `npm i -g --prefix ~/.local` |
 
@@ -150,7 +150,10 @@ npm 从 registry 拉取包安装，见下方安全说明。
   与代理变量都在白名单中，**沙箱内代码可以读到它们**。文件系统边界不是密钥边界；
   `--no-net` 只在你能接受 API 调用失败时使用。
 - **供应链风险**：Claude 的 `--install` 从 npm registry 拉取包；registry、包或 TLS 路径被攻陷时
-  可能下发恶意代码。推荐在宿主机从可信来源安装，并先审查安装内容。
+  可能下发恶意代码。推荐在宿主机从可信来源安装，并先审查安装内容。Qoder 的 `--install`
+  会从 `https://qoder.cn/install`（会跳转到 `static.qoder.com.cn`）下载并执行官方安装器；
+  站点或 TLS 链路被攻陷时同样可能下发恶意代码。不想执行远程脚本时，可用 `--bin` /
+  `$QODER_BIN` 指向可信二进制。
 - **非官方项目**：本项目独立开发，与 Qoder、Claude Code、CodeBuddy 的厂商无关联、
   未获背书。所有商标归各自所有者，名称仅作描述用途，详见 `NOTICE`。
   按 Apache-2.0 提供，不作任何担保。
