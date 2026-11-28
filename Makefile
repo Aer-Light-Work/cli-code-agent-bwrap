@@ -23,10 +23,10 @@ test:
 	./tests/run.sh
 
 lint:
-	@set -e; for f in $(SCRIPTS) install.sh; do bash -n "$$f"; done
+	@set -e; for f in $(SCRIPTS) install.sh profiles/*.sh; do bash -n "$$f"; done
 	@printf 'bash -n: OK\n'
 	@if command -v shellcheck >/dev/null 2>&1; then \
-	  shellcheck $(SCRIPTS) install.sh; \
+	  shellcheck $(SCRIPTS) install.sh profiles/*.sh; \
 	else \
 	  printf 'shellcheck not found; skipping shellcheck\n'; \
 	fi

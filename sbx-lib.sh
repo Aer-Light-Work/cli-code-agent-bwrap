@@ -110,10 +110,8 @@ sbx_find_bin() {
     if [[ -x $resolved ]]; then printf '%s' "$resolved"; return 0; fi
     sbx_die "--bin path not executable: $SBX_FORCE_BIN (resolved: $resolved)" 127
   fi
-  local envvar=SBX_BIN_OVERRIDE
-  case $SBX_NAME in
-    qoder) envvar=QODER_BIN;; claude) envvar=CLAUDE_BIN;; codebuddy) envvar=CODEBUDDY_BIN;;
-  esac
+  local envvar="${SBX_BIN_OVERRIDE_NAME:-${SBX_NAME^^}_BIN}"
+  envvar="${envvar//-/_}"
   local ev="${!envvar:-}"
   if [[ -n $ev ]]; then
     resolved=$(sbx_expand "$ev")
@@ -360,8 +358,6 @@ sbx_run() {
   # --- environment -------------------------------------------------------
   local -a keep=(USER LOGNAME TERM COLORTERM LANG PAGER EDITOR SHELL DISPLAY WAYLAND_DISPLAY
     http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY)
-  keep+=(ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL ANTHROPIC_MODEL
-    CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_BEDROCK AWS_BEARER_TOKEN_BEDROCK CODEBUDDY_API_KEY)
   [[ ${#SBX_ENV[@]} -gt 0 ]] && keep+=("${SBX_ENV[@]}")
   local v
   for v in "${keep[@]}"; do

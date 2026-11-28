@@ -46,16 +46,21 @@ esac
 
 SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 SCRIPTS=(sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh)
-for f in "${SCRIPTS[@]}"; do
+PROFILES=(claude.sh codebuddy.sh qoder.sh)
+for f in "${SCRIPTS[@]}" "${PROFILES[@]/#/profiles/}"; do
   [[ -f $SRC_DIR/$f ]] || { printf '%s: missing source file: %s\n' "$0" "$f" >&2; exit 1; }
 done
 
 libdir="${DESTDIR}${PREFIX}/lib/cli-sbx"
 bindir="${DESTDIR}${PREFIX}/bin"
-mkdir -p "$libdir" "$bindir"
+mkdir -p "$libdir/profiles" "$bindir"
 for f in "${SCRIPTS[@]}"; do
   cp -f -- "$SRC_DIR/$f" "$libdir/$f"
   chmod 755 "$libdir/$f"
+done
+for f in "${PROFILES[@]}"; do
+  cp -f -- "$SRC_DIR/profiles/$f" "$libdir/profiles/$f"
+  chmod 644 "$libdir/profiles/$f"
 done
 # Commands in bin/ are symlinks into the installed directory: the scripts
 # resolve their own location with readlink -f, so sbx-lib.sh stays reachable.

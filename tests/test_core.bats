@@ -66,6 +66,22 @@ teardown() {
   [ "$output" = "$FAKE" ]
 }
 
+@test "sbx_find_bin honours SBX_BIN_OVERRIDE_NAME" {
+  SBX_BIN_OVERRIDE_NAME="SBX_TEST_BIN"
+  SBX_TEST_BIN="$FAKE"
+  run sbx_find_bin
+  [ "$status" -eq 0 ]
+  [ "$output" = "$FAKE" ]
+}
+
+@test "sbx_find_bin normalizes hyphens in the override name" {
+  SBX_NAME=qoder-cn
+  QODER_CN_BIN="$FAKE"
+  run sbx_find_bin
+  [ "$status" -eq 0 ]
+  [ "$output" = "$FAKE" ]
+}
+
 @test "sbx_find_bin probes candidates then PATH" {
   SBX_BIN_CANDIDATES=("$FAKE")
   run sbx_find_bin
@@ -127,12 +143,21 @@ teardown() {
   [[ "$output" == *"--unshare-net"* ]]
 }
 
-@test "API secrets are forwarded via the environment whitelist" {
+@test "SBX_ENV forwards a named variable into the sandbox" {
+  SBX_ENV=(ANTHROPIC_API_KEY)
   export ANTHROPIC_API_KEY=unit-test-key
   run sbx_run --dry-run
   unset ANTHROPIC_API_KEY
   [ "$status" -eq 0 ]
   [[ "$output" == *"--setenv ANTHROPIC_API_KEY unit-test-key"* ]]
+}
+
+@test "vendor API keys are not forwarded unless declared in SBX_ENV" {
+  export ANTHROPIC_API_KEY=unit-test-key
+  run sbx_run --dry-run
+  unset ANTHROPIC_API_KEY
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"--setenv ANTHROPIC_API_KEY"* ]]
 }
 
 @test "--state-dir uses DIR/home as the overlay" {
