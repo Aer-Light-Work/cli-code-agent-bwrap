@@ -46,7 +46,7 @@ esac
 
 SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 SCRIPTS=(sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh)
-PROFILES=(claude.sh codebuddy.sh qoder.sh pi.sh opencode.sh qoder-intl.sh kimi-code.sh zcode.sh gemini.sh dsh.sh omp.sh)
+PROFILES=(claude.sh codebuddy.sh qoder.sh pi.sh opencode.sh qoder-intl.sh kimi-code.sh zcode.sh gemini.sh dsh.sh omp.sh codex.sh aider.sh goose.sh amp.sh copilot.sh kiro.sh vibe.sh)
 for f in "${SCRIPTS[@]}" "${PROFILES[@]/#/profiles/}"; do
   [[ -f $SRC_DIR/$f ]] || { printf '%s: missing source file: %s\n' "$0" "$f" >&2; exit 1; }
 done
