@@ -19,11 +19,11 @@ if [[ -n ${SBX_NPM_REGISTRY:-} ]]; then
   if [[ $SBX_NPM_REGISTRY =~ ^[A-Za-z0-9._~:/?#@%+=,-]+$ ]]; then
     SBX_INSTALL_ARGV+=("--registry=$SBX_NPM_REGISTRY")
   else
-    printf '%s: SBX_NPM_REGISTRY contains unsupported characters (use a URL or hostname)\n' "${0##*/}" >&2
+    printf '%s: SBX_NPM_REGISTRY contains unsupported characters (use a URL or hostname)\n' "sbx.sh ${SBX_NAME}" >&2
     exit 2
   fi
 fi
 SBX_INSTALL_ARGV+=(@tencent-ai/codebuddy-code)
-SBX_INSTALL_HINT="CodeBuddy CLI is not installed. Run '${0##*/} --install' to install it inside the sandbox, or (outside):
+SBX_INSTALL_HINT="CodeBuddy CLI is not installed. Run 'sbx.sh ${SBX_NAME} --install' to install it inside the sandbox, or (outside):
   npm i -g --prefix ~/.local @tencent-ai/codebuddy-code
 Set SBX_NPM_REGISTRY to a URL/hostname (letters, digits and URL-safe punctuation) to use a mirror."

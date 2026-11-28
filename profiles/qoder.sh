@@ -20,4 +20,4 @@ SBX_INSTALL_ARGV=(
   'set -euo pipefail; curl -fsSL --connect-timeout 30 --max-time 300 https://qoder.cn/install -o "$0"; bash "$0" --quiet --force'
   /sbxhome/tmp/qoder-install.sh
 )
-SBX_INSTALL_HINT="Qoder CLI is not installed. Run '${0##*/} --install' to install it inside the sandbox via the official script (https://qoder.cn/install), or point --bin / \$QODER_BIN at a trusted qoderclicn binary (e.g. ~/.local/bin/qoderclicn). Note: the official installer is pipe-to-bash (supply-chain risk)."
+SBX_INSTALL_HINT="Qoder CLI is not installed. Run 'sbx.sh ${SBX_NAME} --install' to install it inside the sandbox via the official script (https://qoder.cn/install), or point --bin / \$QODER_BIN at a trusted qoderclicn binary (e.g. ~/.local/bin/qoderclicn). Note: the official installer is pipe-to-bash (supply-chain risk)."

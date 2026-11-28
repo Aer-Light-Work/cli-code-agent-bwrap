@@ -29,12 +29,12 @@ if [[ -n ${SBX_NPM_REGISTRY:-} ]]; then
   if [[ $SBX_NPM_REGISTRY =~ ^[A-Za-z0-9._~:/?#@%+=,-]+$ ]]; then
     SBX_INSTALL_ARGV+=("--registry=$SBX_NPM_REGISTRY")
   else
-    printf '%s: SBX_NPM_REGISTRY contains unsupported characters (use a URL or hostname)\n' "${0##*/}" >&2
+    printf '%s: SBX_NPM_REGISTRY contains unsupported characters (use a URL or hostname)\n' "sbx.sh ${SBX_NAME}" >&2
     exit 2
   fi
 fi
 SBX_INSTALL_ARGV+=(@anthropic-ai/claude-code)
-SBX_INSTALL_HINT="Claude Code is not installed. Run '${0##*/} --install' to install it inside the sandbox (npm i -g --prefix /sbxhome/.local @anthropic-ai/claude-code), or (outside):
+SBX_INSTALL_HINT="Claude Code is not installed. Run 'sbx.sh ${SBX_NAME} --install' to install it inside the sandbox (npm i -g --prefix /sbxhome/.local @anthropic-ai/claude-code), or (outside):
   npm i -g @anthropic-ai/claude-code
 Set SBX_NPM_REGISTRY=<url> to use a mirror.
 Note: --install fetches packages from the npm registry (supply-chain risk)."
