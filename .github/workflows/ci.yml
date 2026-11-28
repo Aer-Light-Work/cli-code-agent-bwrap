@@ -18,7 +18,7 @@ jobs:
       - name: bash -n
         run: |
           for f in sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh \
-                   install.sh tests/run.sh examples/example-wrapper.sh; do
+                   install.sh tests/run.sh examples/example-wrapper.sh profiles/*.sh; do
             bash -n "$f"
           done
       - name: shellcheck

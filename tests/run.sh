@@ -44,7 +44,7 @@ for file in "$HERE"/*.bats; do
   source "$gen"
   if declare -p TEST_NAMES >/dev/null 2>&1; then
     for i in "${!TEST_NAMES[@]}"; do
-      if ( setup; "test_$i"; rc=$?; teardown; exit "$rc" ); then
+      if ( set -e; setup; "test_$i"; rc=$?; teardown; exit "$rc" ); then
         printf 'ok %d - %s\n' "$i" "${TEST_NAMES[$i]}"
         pass=$((pass + 1))
       else

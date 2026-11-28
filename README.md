@@ -2,8 +2,10 @@
 
 [简体中文](README.zh-CN.md)
 
-Run three AI coding CLIs inside a least-privilege bubblewrap (`bwrap`) sandbox
-on Linux, while keeping login state, persistent state, and self-updates working.
+Run AI coding CLIs (Qoder, Claude Code, CodeBuddy, Pi, OpenCode, Gemini, Kimi,
+ZCode, DeepSeek Harness, Oh My Pi, ...) inside a least-privilege bubblewrap
+(`bwrap`) sandbox on Linux, while keeping login state, persistent state, and
+self-updates working.
 
 > **Linux only.** macOS and Windows are not supported. The scripts require
 > unprivileged user namespaces; use `--dry-run` to inspect a command line
@@ -36,9 +38,10 @@ To install elsewhere: `./install.sh --prefix /opt/cli-sbx` (or `PREFIX=... make 
 
 | File | Purpose |
 |---|---|
-| `sbx.sh` | Unified dispatcher: `sbx.sh <qoder\|claude\|claudecode\|codebuddy> [flags] [CLI args...]` (`claudecode` is an alias of `claude`) |
+| `sbx.sh` | Unified dispatcher: `sbx.sh <profile> [flags] [CLI args...]` plus `sbx.sh daemon <cmd> [name]` (`claudecode` is an alias of `claude`) |
 | `qoder-sbx.sh`, `claude-sbx.sh`, `codebuddy-sbx.sh` | Thin per-CLI configuration wrappers |
-| `sbx-lib.sh` | Shared library: flag parsing, bwrap assembly, env forwarding |
+| `profiles/*.sh` | SBX_* data fragments; 11 profiles including `dsh` and `omp` |
+| `sbx-lib.sh` | Shared library: flag parsing, reusable bwrap assembly, env forwarding, daemon runtime |
 | `install.sh`, `Makefile` | Install/uninstall, test and lint targets |
 | `tests/`, `.github/workflows/ci.yml` | bats-based tests and CI |
 | `examples/` | Example wrapper and flag usage |
@@ -118,9 +121,71 @@ or `~/.npm`):
 | qoder | `~/.qoder-cn`, `~/.qodersec`, `~/.cache/qoder-cn-updater`, `~/.local/bin` | official installer writes the versioned binary under `~/.qoder-cn/bin` and the `qoderclicn` entry link in `~/.local/bin`; self-update writes `~/.qodersec/bin` |
 | claude | `~/.claude`, `~/.claude.json`, `~/.local/bin`, `~/.local/share/claude`, `~/.local/state/claude`, `~/.config/claude` | native installer / `claude update` writes `~/.local/bin` and `~/.local/share/claude` |
 | codebuddy | `~/.codebuddy`, `~/.local/bin`, `~/.local/lib/node_modules`, `~/.npm/_cacache`, `~/.npm/_logs`, `~/.npm/_npx`, `~/.config/codebuddy` | user-prefix `npm i -g --prefix ~/.local` |
+| dsh | `~/.dsh`, `~/.local/bin`, `~/.local/lib/node_modules`, `~/.npm/_cacache`, `~/.npm/_logs`, `~/.npm/_npx` | `npx @deepseek-ai/dsh` on demand (no `--install`) |
+| omp | `~/.omp/agent`, `~/.local/bin`, `~/.local/lib/node_modules`, `~/.npm/_cacache`, `~/.npm/_logs`, `~/.npm/_npx` | `npm i -g --prefix ~/.local @oh-my-pi/pi-coding-agent` |
 
 In `--state-dir` mode these map to `DIR/home/<relative path>`; the real host
 directories are not bound.
+
+## Persistent daemons (`sbx daemon`)
+
+Some tools are long-running services rather than interactive CLIs. A daemon
+capable profile can keep one sandbox alive across invocations. The AF_UNIX
+socket is placed at `/sbxhome/run/<name>.sock`, i.e. **inside the shared
+persistent overlay**. All client sandboxes map the same overlay to `/sbxhome`,
+so they can reach the socket across user/PID/IPC namespace boundaries — a
+socket needs mount visibility, not a shared network namespace.
+
+Daemons are **on by default** for profiles that declare support; opt out with
+`--no-daemon` or `SBX_DAEMON=0` (the flag wins over the env var). Profiles
+without daemon support ignore both. The daemon sandbox keeps the same
+user/pid/ipc/uts namespaces and minimal mount view; only its lifetime is
+extended (no `--die-with-parent`), and it gets no workspace writes or
+`--allow-write` by default.
+
+```sh
+sbx daemon list                 # profiles with daemon support (currently: dsh)
+sbx daemon start dsh            # start (or reuse) the persistent service
+sbx daemon status dsh           # pid + socket / port readiness
+sbx daemon restart dsh
+sbx daemon stop dsh
+sbx daemon stop --all           # stop every running daemon
+sbx dsh                         # the same daemon-backed profile
+sbx dsh --no-daemon             # foreground run, exits with the parent
+```
+
+HTTP daemons (`SBX_DAEMON_PORT` set) deliberately do **not** use
+`--unshare-net`, so a host browser can reach the loopback port. They must bind
+`127.0.0.1` only — never `0.0.0.0`. Pidfiles and logs live under
+`~/.local/share/cli-sbx/<name>/run/` with mode 600; the socket lives only in
+`/sbxhome`.
+
+> **Important:** with `--state-dir DIR` (or `SBX_STATE_DIR`) you must pass the
+> **same** `DIR` to the daemon and to every client. Otherwise they back
+> `/sbxhome` with different host directories and the socket is not visible.
+
+### DeepSeek Harness (`dsh`)
+
+Pure WebUI, not an interactive CLI. `npx` runs the package on demand, so there
+is nothing to `--install`:
+
+```sh
+export DEEPSEEK_API_KEY=...
+sbx daemon start dsh            # then open http://127.0.0.1:3080
+```
+
+### Oh My Pi (`omp`)
+
+An independent coding agent in the Pi family. The `omp` binary ships in
+`@oh-my-pi/pi-coding-agent` (the `oh-my-pi` package is a separate enhancement
+framework) and uses the Bun runtime. State lives in `~/.omp/agent` (only that
+subtree is writable). It has no built-in permission system, so bwrap is the
+only boundary — prefer `--ro` for the workspace.
+
+```sh
+sbx omp --install               # npm i -g --prefix /sbxhome/.local @oh-my-pi/pi-coding-agent
+sbx omp --ro -- --help
+```
 
 ## Usage
 
@@ -143,9 +208,10 @@ mounted at `/workspace` read-write and used as the sandbox cwd by default.
 ```
 
 Flags: `-w|--workspace [DIR]`, `--workspace=DIR`, `--no-workspace`, `--keep-cwd`,
-`--ro`, `--no-net`, `--state-dir DIR`, `--install`, `-r|--allow-write PATH`,
-`--bind SRC[:DEST]`, `--sys PATH`, `--hide PATH`, `--show PATH`,
-`-e|--env VAR[=VAL]`, `--bin PATH`, `--shell`, `--dry-run`, `-h|--help`.
+`--ro`, `--no-net`, `--state-dir DIR`, `--install`, `--no-daemon`,
+`-r|--allow-write PATH`, `--bind SRC[:DEST]`, `--sys PATH`, `--hide PATH`,
+`--show PATH`, `-e|--env VAR[=VAL]`, `--bin PATH`, `--shell`, `--dry-run`,
+`-h|--help`.
 
 `--bind SRC[:DEST]` defaults `DEST` to `SRC`. With an absolute `DEST`, a colon
 in `SRC` is preserved; a relative `DEST` cannot be distinguished from a colon
@@ -159,7 +225,7 @@ With `--no-workspace`, `/workspace` is not mounted and the sandbox cwd is
 | Variable | Default | Meaning |
 |---|---|---|
 | `--bin PATH` / `SBX_FORCE_BIN` | unset | Highest-priority binary path; supports `~` and relative paths |
-| `QODER_BIN`, `CLAUDE_BIN`, `CODEBUDDY_BIN` | unset | Per-CLI binary override; supports `~` and relative paths |
+| `QODER_BIN`, `CLAUDE_BIN`, `CODEBUDDY_BIN`, `DSH_BIN`, `OMP_BIN` | unset | Per-CLI binary override; supports `~` and relative paths |
 | `SBX_BIN_OVERRIDE` | unset | Generic override used by custom wrappers without a CLI-specific variable |
 | `SBX_NAME`, `SBX_DISPLAY_NAME` | set by wrapper | Wrapper id and human-readable name |
 | `SBX_BIN_CANDIDATES`, `SBX_PATH_PROBES` | set by wrapper | Probe order: candidate paths, then PATH commands |
@@ -170,7 +236,15 @@ With `--no-workspace`, `/workspace` is not mounted and the sandbox cwd is
 | `SBX_HOME_OVERRIDE` | `~/.local/share/cli-sbx/<cli>/home` | Host dir backing `/sbxhome`; incompatible with `--state-dir` |
 | `SBX_SYS_EXTRA` | unset | Extra read-only system paths |
 | `SBX_MASK` | `.ssh .gnupg .aws` | `$HOME`-relative paths masked by default |
-| `SBX_NPM_REGISTRY` | unset | npm registry URL/hostname used by the Claude and CodeBuddy installers |
+| `SBX_NPM_REGISTRY` | unset | npm registry URL/hostname used by npm-based installers |
+| `SBX_DAEMON` | `1` | Set to `0` to opt out of the daemon; `--no-daemon` takes precedence |
+| `SBX_DAEMON_SUPPORT` | `0` | Profile flag; only `1` profiles expose daemon behavior |
+| `SBX_DAEMON_CMD` | profile | argv array run by the daemon (e.g. `npx @deepseek-ai/dsh web ...`) |
+| `SBX_DAEMON_SOCKET` | `run/<name>.sock` | Socket path relative to `/sbxhome` |
+| `SBX_DAEMON_PORT` | unset | HTTP port; disables `--unshare-net` so the host can reach loopback |
+| `SBX_DAEMON_READY` | unset | Optional host-side readiness command (`bash -c`) |
+| `SBX_DAEMON_ENV` | unset | Extra env names forwarded to the daemon only |
+| `SBX_DAEMON_RUN_DIR` | `~/.local/share/cli-sbx/<name>/run` | Host dir for pidfile/log (mode 600) |
 | `SBX_DIR` | script directory | Internal: resolved from `BASH_SOURCE` so wrappers find `sbx-lib.sh` |
 
 Environment forwarding: after `--clearenv`, the scripts forward a fixed
@@ -194,6 +268,13 @@ names added with `-e` or `SBX_ENV`.
   `static.qoder.com.cn`); a compromised host or TLS path could deliver malicious
   code. Use `--bin` / `$QODER_BIN` with a trusted binary if you prefer not to run
   a remote script.
+- **Daemons extend lifetime, not privilege.** The daemon sandbox keeps the
+  user/pid/ipc/uts namespaces and the minimal read-only system view; it just
+  drops `--die-with-parent` and gets no workspace by default. HTTP daemons
+  share the host network so the browser can reach loopback — they must bind
+  `127.0.0.1` only. Pidfiles/log are mode 600 and the socket exists only in
+  `/sbxhome`. Need to cut a daemon off from the network entirely? Stop it and
+  use `--no-daemon --no-net` in the foreground.
 - **Unofficial project:** this is an independent tool, not affiliated with or
   endorsed by the vendors of Qoder, Claude Code or CodeBuddy. All trademarks
   belong to their respective owners; names are used descriptively only. See

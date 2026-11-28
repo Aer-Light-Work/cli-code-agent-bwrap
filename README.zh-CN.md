@@ -1,9 +1,11 @@
-# cli-sbx — 用 bwrap 沙箱化 Qoder / Claude Code / CodeBuddy CLI
+# cli-sbx — 用 bwrap 沙箱化 AI coding CLI
 
 [English](README.md)
 
-在 Linux（bubblewrap ≥ 0.6、unprivileged user namespaces 可用）上把三个
-AI coding CLI 放进最小权限沙箱运行，同时保留**登录态、状态持久化与自更新**。
+在 Linux（bubblewrap ≥ 0.6、unprivileged user namespaces 可用）上把多个
+AI coding CLI（Qoder、Claude Code、CodeBuddy、Pi、OpenCode、Gemini、Kimi、
+ZCode、DeepSeek Harness、Oh My Pi 等）放进最小权限沙箱运行，同时保留
+**登录态、状态持久化与自更新**。
 
 > **仅支持 Linux。** 不支持 macOS / Windows。脚本依赖 unprivileged user namespaces；
 > 可用 `--dry-run` 只打印命令而不执行。
@@ -34,9 +36,10 @@ sbx claude --continue             # 正常使用：flag 之后的参数原样传
 
 | 脚本 | 作用 |
 |---|---|
-| `sbx.sh` | 统一入口：`./sbx.sh <qoder\|claude\|claudecode\|codebuddy> [flags] [CLI args...]`（`claudecode` 是 `claude` 的别名） |
+| `sbx.sh` | 统一入口：`./sbx.sh <profile> [flags] [CLI args...]`，另有 `./sbx.sh daemon <cmd> [name]` 管理常驻服务（`claudecode` 是 `claude` 的别名） |
 | `qoder-sbx.sh` / `claude-sbx.sh` / `codebuddy-sbx.sh` | 各 CLI 的薄配置层 |
-| `sbx-lib.sh` | 共享库（flag 解析、bwrap 组装、env 透传） |
+| `profiles/*.sh` | 纯 `SBX_*` 数据片段，共 11 个 profile（含 `dsh`、`omp`） |
+| `sbx-lib.sh` | 共享库（flag 解析、可复用的 bwrap 组装、env 透传、daemon 运行时） |
 | `install.sh`、`Makefile` | 安装/卸载及 test、lint 目标 |
 | `tests/`、`.github/workflows/ci.yml` | bats 测试与 CI |
 | `examples/` | 示例 wrapper 与 flag 用法 |
@@ -104,8 +107,60 @@ SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
 | qoder | `~/.qoder-cn`、`~/.qodersec`、`~/.cache/qoder-cn-updater`、`~/.local/bin` | 官方安装器将版本化二进制写到 `~/.qoder-cn/bin`，入口链接写到 `~/.local/bin`；自更新写 `~/.qodersec/bin` |
 | claude | `~/.claude`、`~/.claude.json`、`~/.local/bin`、`~/.local/share/claude`、`~/.local/state/claude`、`~/.config/claude` | 原生安装器/`claude update` 写 `~/.local/bin`、`~/.local/share/claude` |
 | codebuddy | `~/.codebuddy`、`~/.local/bin`、`~/.local/lib/node_modules`、`~/.npm/_cacache`、`~/.npm/_logs`、`~/.npm/_npx`、`~/.config/codebuddy` | user-prefix `npm i -g --prefix ~/.local` |
+| dsh | `~/.dsh`、`~/.local/bin`、`~/.local/lib/node_modules`、`~/.npm/_cacache`、`~/.npm/_logs`、`~/.npm/_npx` | 按需 `npx @deepseek-ai/dsh`（无需 `--install`） |
+| omp | `~/.omp/agent`、`~/.local/bin`、`~/.local/lib/node_modules`、`~/.npm/_cacache`、`~/.npm/_logs`、`~/.npm/_npx` | `npm i -g --prefix ~/.local @oh-my-pi/pi-coding-agent` |
 
 `--state-dir` 模式下这张表映射到 `DIR/home/<相对路径>`，不绑定真实目录。
+
+## 常驻 daemon（`sbx daemon`）
+
+有些工具是长期运行的服务而非交互式 CLI。支持 daemon 的 profile 可以让一个沙箱跨多次调用常驻。
+AF_UNIX socket 放在 `/sbxhome/run/<name>.sock`，也就是**共享持久 overlay 内部**：所有客户端沙箱
+都把同一 overlay 挂到 `/sbxhome`，因此即使 user/PID/IPC namespace 互相隔离也能看到该 socket ——
+socket 只需要 mount 可见，不需要共享网络 namespace。
+
+对声明支持的 profile，daemon **默认开启**；用 `--no-daemon` 或 `SBX_DAEMON=0` 主动关闭
+（flag 优先于环境变量）。不支持 daemon 的 profile 完全忽略这两个选项。daemon 沙箱仍保留
+`user/pid/ipc/uts` namespace 与最小只读挂载视图，只是去掉了 `--die-with-parent`（延长生命周期），
+并且默认不挂 workspace、不接受 `--allow-write`。
+
+```sh
+sbx daemon list                 # 列出支持 daemon 的 profile（目前：dsh）
+sbx daemon start dsh            # 启动（已运行则复用）常驻服务
+sbx daemon status dsh           # 查看 pid 与 socket/端口就绪状态
+sbx daemon restart dsh
+sbx daemon stop dsh
+sbx daemon stop --all           # 停止所有运行中的 daemon
+sbx dsh                         # 同一个 daemon 支撑的 profile
+sbx dsh --no-daemon             # 前台运行，退出即停
+```
+
+HTTP 类 daemon（设置了 `SBX_DAEMON_PORT`）刻意**不加 `--unshare-net`**，这样宿主浏览器才能访问
+回环端口；因此这类服务必须只绑 `127.0.0.1`，绝不能绑 `0.0.0.0`。pidfile 与日志放在
+`~/.local/share/cli-sbx/<name>/run/`，权限 600；socket 只存在于 `/sbxhome` 内。
+
+> **重要**：使用 `--state-dir DIR`（或 `SBX_STATE_DIR`）时，daemon 与所有客户端必须传**同一个** `DIR`。
+> 否则它们各自 backing 的 `/sbxhome` 是不同宿主目录，socket 就不可见。
+
+### DeepSeek Harness（`dsh`）
+
+纯 WebUI，不是交互式 CLI。`npx` 按需拉取运行，所以没有可 `--install` 的内容：
+
+```sh
+export DEEPSEEK_API_KEY=...
+sbx daemon start dsh            # 然后浏览器打开 http://127.0.0.1:3080
+```
+
+### Oh My Pi（`omp`）
+
+Pi 同族但独立的 coding agent。`omp` 二进制来自 `@oh-my-pi/pi-coding-agent`
+（`oh-my-pi` 包是另一个增强框架），依赖 Bun 运行时。状态在 `~/.omp/agent`（只放行该子树读写）。
+它没有内置权限系统，bwrap 是唯一边界 —— workspace 建议用 `--ro`。
+
+```sh
+sbx omp --install               # npm i -g --prefix /sbxhome/.local @oh-my-pi/pi-coding-agent
+sbx omp --ro -- --help
+```
 
 ## 用法
 
@@ -127,9 +182,9 @@ SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
 ```
 
 常用 flag：`-w/--workspace[=DIR]`、`--no-workspace`、`--keep-cwd`、`--ro`、
-`--no-net`、`--state-dir DIR`、`--install`、`-r/--allow-write PATH`、`--bind SRC[:DEST]`、
-`--sys PATH`、`--hide PATH`、`--show PATH`、`-e VAR[=VAL]`、`--bin PATH`、`--shell`、
-`--dry-run`、`-h`。
+`--no-net`、`--state-dir DIR`、`--install`、`--no-daemon`、`-r/--allow-write PATH`、
+`--bind SRC[:DEST]`、`--sys PATH`、`--hide PATH`、`--show PATH`、`-e VAR[=VAL]`、
+`--bin PATH`、`--shell`、`--dry-run`、`-h`。
 
 `--bind SRC[:DEST]` 的 `DEST` 默认是 `SRC`；`DEST` 为绝对路径时，`SRC` 里的冒号会被保留；
 相对 `DEST` 无法与 `SRC` 中的冒号区分，因此源路径含 `:` 时请使用绝对目标路径。
@@ -140,7 +195,7 @@ SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
 | 变量 | 默认值 | 含义 |
 |---|---|---|
 | `--bin PATH` / `SBX_FORCE_BIN` | 无 | 最高优先级二进制路径，支持 `~` 与相对路径 |
-| `QODER_BIN`、`CLAUDE_BIN`、`CODEBUDDY_BIN` | 无 | 各 CLI 的二进制覆盖，支持 `~` 与相对路径 |
+| `QODER_BIN`、`CLAUDE_BIN`、`CODEBUDDY_BIN`、`DSH_BIN`、`OMP_BIN` | 无 | 各 CLI 的二进制覆盖，支持 `~` 与相对路径 |
 | `SBX_BIN_OVERRIDE` | 无 | 给没有专用变量的自定义 wrapper 使用的通用覆盖 |
 | `SBX_NAME`、`SBX_DISPLAY_NAME` | wrapper 设置 | wrapper id 与显示名 |
 | `SBX_BIN_CANDIDATES`、`SBX_PATH_PROBES` | wrapper 设置 | 探测顺序：候选路径，再 PATH 命令 |
@@ -151,7 +206,15 @@ SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
 | `SBX_HOME_OVERRIDE` | `~/.local/share/cli-sbx/<cli>/home` | `/sbxhome` 的宿主 backing 目录；与 `--state-dir` 互斥 |
 | `SBX_SYS_EXTRA` | 无 | 额外只读系统路径 |
 | `SBX_MASK` | `.ssh .gnupg .aws` | 默认遮蔽的 `$HOME` 相对路径 |
-| `SBX_NPM_REGISTRY` | 无 | Claude 与 CodeBuddy 安装器使用的 registry URL/主机名 |
+| `SBX_NPM_REGISTRY` | 无 | npm 安装器使用的 registry URL/主机名 |
+| `SBX_DAEMON` | `1` | 设为 `0` 关闭 daemon；`--no-daemon` 优先 |
+| `SBX_DAEMON_SUPPORT` | `0` | profile 标记，仅 `1` 时启用 daemon 行为 |
+| `SBX_DAEMON_CMD` | profile 设置 | daemon 执行的 argv 数组（如 `npx @deepseek-ai/dsh web ...`） |
+| `SBX_DAEMON_SOCKET` | `run/<name>.sock` | 相对 `/sbxhome` 的 socket 路径 |
+| `SBX_DAEMON_PORT` | 无 | HTTP 端口；设置后不加 `--unshare-net`，宿主可访问回环 |
+| `SBX_DAEMON_READY` | 无 | 可选的宿主侧就绪探测命令（`bash -c`） |
+| `SBX_DAEMON_ENV` | 无 | 仅转发给 daemon 的额外 env 变量名 |
+| `SBX_DAEMON_RUN_DIR` | `~/.local/share/cli-sbx/<name>/run` | pidfile/日志的宿主目录（权限 600） |
 | `SBX_DIR` | 脚本所在目录 | 内部变量：由 `BASH_SOURCE` 解析，保证 wrapper 找到 `sbx-lib.sh` |
 
 `--clearenv` 后仅透传白名单（USER/TERM/LANG、代理与下方 API 变量）以及 `-e` / `SBX_ENV` 追加项。
@@ -168,6 +231,10 @@ SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
   会从 `https://qoder.cn/install`（会跳转到 `static.qoder.com.cn`）下载并执行官方安装器；
   站点或 TLS 链路被攻陷时同样可能下发恶意代码。不想执行远程脚本时，可用 `--bin` /
   `$QODER_BIN` 指向可信二进制。
+- **daemon 只延长生命周期，不削弱隔离**：daemon 沙箱仍保留 user/pid/ipc/uts namespace 与最小
+  只读系统视图，只是去掉了 `--die-with-parent`，且默认不挂 workspace。HTTP daemon 共享宿主网络
+  以便浏览器访问回环，因此必须只绑 `127.0.0.1`。pidfile/日志权限 600，socket 仅在 `/sbxhome` 内。
+  如需彻底断网，请停止 daemon 后用 `--no-daemon --no-net` 前台运行。
 - **非官方项目**：本项目独立开发，与 Qoder、Claude Code、CodeBuddy 的厂商无关联、
   未获背书。所有商标归各自所有者，名称仅作描述用途，详见 `NOTICE`。
   按 Apache-2.0 提供，不作任何担保。

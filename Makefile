@@ -5,11 +5,14 @@ SHELL := /bin/bash
 SCRIPTS := sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh
 LINKS := sbx qoder-sbx claude-sbx codebuddy-sbx
 
-.PHONY: all help install uninstall test lint
+.PHONY: all help install uninstall test lint daemon
 all: help
 
 help:
-	@printf 'Targets: install, uninstall, test, lint\nPREFIX=%s (override with make install PREFIX=/path)\n' '$(PREFIX)'
+	@printf 'Targets: install, uninstall, test, lint, daemon (use ARGS="status dsh")\nPREFIX=%s (override with make install PREFIX=/path)\n' '$(PREFIX)'
+
+daemon:
+	./sbx.sh daemon $(ARGS)
 
 install:
 	DESTDIR="$(DESTDIR)" PREFIX="$(PREFIX)" ./install.sh
