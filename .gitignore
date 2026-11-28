@@ -1,0 +1,19 @@
+# Editor / OS noise
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local sandbox state and overlay artifacts (never commit credentials)
+.sbx-state/
+sbx-state/
+.sbxhome/
+state/
+overlay/
+*.sbx-home/
+.bats_tmp/
+
+# Python/Jest-style leftovers from tooling, if present
+__pycache__/
+node_modules/

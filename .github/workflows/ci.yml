@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shell-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap shellcheck bats coreutils
+          printf 'user namespaces: '
+          cat /proc/sys/user/max_user_namespaces 2>/dev/null || printf 'sysctl not exposed\n'
+      - name: bash -n
+        run: |
+          for f in sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh \
+                   install.sh tests/run.sh examples/example-wrapper.sh; do
+            bash -n "$f"
+          done
+      - name: shellcheck
+        run: shellcheck sbx.sh sbx-lib.sh qoder-sbx.sh claude-sbx.sh codebuddy-sbx.sh install.sh tests/run.sh examples/example-wrapper.sh
+      - name: bats
+        run: bats tests/*.bats
+      - name: install smoke test
+        run: |
+          prefix="$(mktemp -d)"
+          ./install.sh --prefix "$prefix"
+          "$prefix/bin/sbx" --help >/dev/null
+          "$prefix/bin/claude-sbx" --dry-run >/dev/null
+          make uninstall PREFIX="$prefix"
+          rmdir "$prefix/bin" "$prefix" 2>/dev/null || true

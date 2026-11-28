@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# claude-sbx.sh — run Claude Code inside a bwrap sandbox.
+set -euo pipefail
+SBX_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+SBX_NAME=claude
+SBX_DISPLAY_NAME="Claude Code"
+SBX_BIN_CANDIDATES=(
+  ~/.local/bin/claude                # native installer / user prefix
+  ~/.claude/local/claude             # legacy local install
+  /usr/bin/claude /usr/local/bin/claude
+)
+SBX_PATH_PROBES=(claude)
+# Only the subdirs the native updater needs are exposed read-write; binding
+# all of ~/.local would also expose this project's overlay at
+# ~/.local/share/cli-sbx back into the sandbox.
+SBX_RW=(~/.claude ~/.claude.json ~/.local/bin ~/.local/share/claude ~/.local/state/claude ~/.config/claude)
+SBX_ENV=()
+# SECURITY: pipe-to-bash executes remote code at install time. Prefer installing
+# on the host from a source you trust; --install is provided for convenience.
+SBX_INSTALL_CMD='curl -fsSL https://claude.ai/install.sh | bash'
+SBX_INSTALL_HINT="Claude Code is not installed. Run '${0##*/} --install' to install it inside the sandbox, or (outside):
+  curl -fsSL https://claude.ai/install.sh | bash          # native installer -> ~/.local
+  # or: npm i -g --prefix ~/.local @anthropic-ai/claude-code
+Note: --install downloads and executes a remote script (supply-chain risk)."
+# shellcheck source=sbx-lib.sh
+source "$SBX_DIR/sbx-lib.sh"
+sbx_run "$@"
