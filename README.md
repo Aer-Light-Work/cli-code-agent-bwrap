@@ -85,14 +85,14 @@ and network restrictions):
 
 | CLI | Command run in the sandbox |
 |---|---|
-| claude | `curl -fsSL https://claude.ai/install.sh \| bash` |
+| claude | `npm install -g --prefix /sbxhome/.local @anthropic-ai/claude-code` |
 | codebuddy | `npm install -g --prefix /sbxhome/.local [--registry=...] @tencent-ai/codebuddy-code` |
 | qoder | No official CLI installer; the wrapper prints a hint (deb-level IDE updates need root outside the sandbox) |
 
 Default mode writes to the allowlisted real directories; with `--state-dir`
 everything lands in the state directory. CodeBuddy's registry is passed as a
-single argv item after validation; Claude's `curl | bash` runs remote code —
-see [Security notes](#security-notes).
+single argv item after validation; Claude's npm install likewise resolves
+packages at install time — see [Security notes](#security-notes).
 
 ### Read-write allowlist
 
@@ -172,9 +172,9 @@ names added with `-e` or `SBX_ENV`.
   whitelisted, so **code running inside the sandbox can read them**. The
   filesystem boundary is not a secret boundary. Use `--no-net` only if you
   accept that API calls will fail.
-- **Supply-chain risk:** Claude's `--install` pipes a remote script into bash;
-  anyone controlling that endpoint (or the TLS path) controls the code that
-  runs. Prefer installing on the host from a source you trust and inspecting
+- **Supply-chain risk:** Claude's `--install` resolves packages from the npm
+  registry; a compromised registry, package or TLS path could deliver malicious
+  code. Prefer installing on the host from a source you trust and inspecting
   what you run.
 - **Unofficial project:** this is an independent tool, not affiliated with or
   endorsed by the vendors of Qoder, Claude Code or CodeBuddy. All trademarks

@@ -16,13 +16,14 @@ SBX_PATH_PROBES=(claude)
 # ~/.local/share/cli-sbx back into the sandbox.
 SBX_RW=(~/.claude ~/.claude.json ~/.local/bin ~/.local/share/claude ~/.local/state/claude ~/.config/claude)
 SBX_ENV=()
-# SECURITY: pipe-to-bash executes remote code at install time. Prefer installing
-# on the host from a source you trust; --install is provided for convenience.
-SBX_INSTALL_CMD='curl -fsSL https://claude.ai/install.sh | bash'
-SBX_INSTALL_HINT="Claude Code is not installed. Run '${0##*/} --install' to install it inside the sandbox, or (outside):
-  curl -fsSL https://claude.ai/install.sh | bash          # native installer -> ~/.local
-  # or: npm i -g --prefix ~/.local @anthropic-ai/claude-code
-Note: --install downloads and executes a remote script (supply-chain risk)."
+# SECURITY: --install fetches packages from the public npm registry at install
+# time; a compromised registry, package or TLS path could deliver malicious
+# code. Prefer installing on the host from a source you trust; --install is
+# provided for convenience.
+SBX_INSTALL_ARGV=(npm install -g --prefix /sbxhome/.local @anthropic-ai/claude-code)
+SBX_INSTALL_HINT="Claude Code is not installed. Run '${0##*/} --install' to install it inside the sandbox (npm i -g --prefix /sbxhome/.local @anthropic-ai/claude-code), or (outside):
+  npm i -g @anthropic-ai/claude-code
+Note: --install fetches packages from the npm registry (supply-chain risk)."
 # shellcheck source=sbx-lib.sh
 source "$SBX_DIR/sbx-lib.sh"
 sbx_run "$@"

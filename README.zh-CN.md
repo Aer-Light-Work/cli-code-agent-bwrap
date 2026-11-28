@@ -73,13 +73,13 @@ overlay 也从 `DIR/home` 挂载。适合「一份干净的独立环境」，或
 
 | CLI | 安装命令（沙箱内执行） |
 |---|---|
-| claude | `curl -fsSL https://claude.ai/install.sh \| bash` |
+| claude | `npm install -g --prefix /sbxhome/.local @anthropic-ai/claude-code` |
 | codebuddy | `npm install -g --prefix /sbxhome/.local [--registry=...] @tencent-ai/codebuddy-code` |
 | qoder | 无官方 CLI 安装器；脚本给出提示（deb 级 IDE 更新需 root，沙箱外执行） |
 
 默认模式下安装写真实白名单目录；配合 `--state-dir` 则完全落进状态目录。
-CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Claude 的 `curl | bash`
-会执行远程代码，见下方安全说明。
+CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Claude 也改为通过
+npm 从 registry 拉取包安装，见下方安全说明。
 
 ### 可写白名单（原生更新支持）
 
@@ -149,8 +149,8 @@ CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Cla
   `CLAUDE_CODE_USE_BEDROCK`、`AWS_BEARER_TOKEN_BEDROCK`、`CODEBUDDY_API_KEY`
   与代理变量都在白名单中，**沙箱内代码可以读到它们**。文件系统边界不是密钥边界；
   `--no-net` 只在你能接受 API 调用失败时使用。
-- **供应链风险**：Claude 的 `--install` 把远程脚本管道给 bash 执行；掌控该端点（或 TLS 路径）
-  的人即可控制被执行的代码。推荐在宿主机从可信来源安装，并先审查脚本内容。
+- **供应链风险**：Claude 的 `--install` 从 npm registry 拉取包；registry、包或 TLS 路径被攻陷时
+  可能下发恶意代码。推荐在宿主机从可信来源安装，并先审查安装内容。
 - **非官方项目**：本项目独立开发，与 Qoder、Claude Code、CodeBuddy 的厂商无关联、
   未获背书。所有商标归各自所有者，名称仅作描述用途，详见 `NOTICE`。
   按 Apache-2.0 提供，不作任何担保。
