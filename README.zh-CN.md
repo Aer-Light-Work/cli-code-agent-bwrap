@@ -78,8 +78,22 @@ overlay 也从 `DIR/home` 挂载。适合「一份干净的独立环境」，或
 | qoder | 官方脚本 `curl -fsSL https://qoder.cn/install \| bash`（宿主机）；沙箱内 `--install` 先把脚本下载到 `/sbxhome/tmp/qoder-install.sh`，再执行 `bash /sbxhome/tmp/qoder-install.sh --quiet --force` |
 
 默认模式下安装写真实白名单目录；配合 `--state-dir` 则完全落进状态目录。
-CodeBuddy 的 registry 作为单个 argv 参数传入并经过字符校验；Claude 的 npm 安装与
-Qoder 的官方脚本都在安装时拉取代码，见下方安全说明。
+Claude 与 CodeBuddy 的 registry 都作为单个 argv 参数传入并经过字符校验；
+Qoder 的官方脚本在安装时拉取代码，见下方安全说明。
+
+npm 慢或拉取失败时走镜像：
+
+```sh
+SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
+```
+
+`SBX_NPM_REGISTRY` 同时适用于 Claude 与 CodeBuddy。对任意 npm 安装，还可以把
+`-e npm_config_registry=<url>` 传给 wrapper，该变量会透传进沙箱，并对沙箱内
+每一次 npm 安装生效：
+
+```sh
+./claude-sbx.sh -e npm_config_registry=https://registry.npmmirror.com --install
+```
 
 ### 可写白名单（原生更新支持）
 
@@ -137,7 +151,7 @@ Qoder 的官方脚本都在安装时拉取代码，见下方安全说明。
 | `SBX_HOME_OVERRIDE` | `~/.local/share/cli-sbx/<cli>/home` | `/sbxhome` 的宿主 backing 目录；与 `--state-dir` 互斥 |
 | `SBX_SYS_EXTRA` | 无 | 额外只读系统路径 |
 | `SBX_MASK` | `.ssh .gnupg .aws` | 默认遮蔽的 `$HOME` 相对路径 |
-| `SBX_NPM_REGISTRY` | 无 | CodeBuddy 安装器使用的 registry URL/主机名 |
+| `SBX_NPM_REGISTRY` | 无 | Claude 与 CodeBuddy 安装器使用的 registry URL/主机名 |
 | `SBX_DIR` | 脚本所在目录 | 内部变量：由 `BASH_SOURCE` 解析，保证 wrapper 找到 `sbx-lib.sh` |
 
 `--clearenv` 后仅透传白名单（USER/TERM/LANG、代理与下方 API 变量）以及 `-e` / `SBX_ENV` 追加项。

@@ -90,9 +90,23 @@ and network restrictions):
 | qoder | Official script `curl -fsSL https://qoder.cn/install \| bash` (on the host); inside the sandbox `--install` downloads it to `/sbxhome/tmp/qoder-install.sh` first, then runs `bash /sbxhome/tmp/qoder-install.sh --quiet --force` |
 
 Default mode writes to the allowlisted real directories; with `--state-dir`
-everything lands in the state directory. CodeBuddy's registry is passed as a
-single argv item after validation; Claude's npm install and Qoder's official
-installer both resolve code at install time — see [Security notes](#security-notes).
+everything lands in the state directory. npm registries (Claude and CodeBuddy)
+are passed as a single argv item after validation; Qoder's official installer
+resolves code at install time — see [Security notes](#security-notes).
+
+Slow or failing npm downloads? Point the install at a mirror:
+
+```sh
+SBX_NPM_REGISTRY=https://registry.npmmirror.com ./claude-sbx.sh --install
+```
+
+`SBX_NPM_REGISTRY` works for both Claude and CodeBuddy. As a generic trick for
+any npm install, pass `-e npm_config_registry=<url>` to the wrapper; it is
+forwarded into the sandbox and applies to every npm install there:
+
+```sh
+./claude-sbx.sh -e npm_config_registry=https://registry.npmmirror.com --install
+```
 
 ### Read-write allowlist
 
@@ -156,7 +170,7 @@ With `--no-workspace`, `/workspace` is not mounted and the sandbox cwd is
 | `SBX_HOME_OVERRIDE` | `~/.local/share/cli-sbx/<cli>/home` | Host dir backing `/sbxhome`; incompatible with `--state-dir` |
 | `SBX_SYS_EXTRA` | unset | Extra read-only system paths |
 | `SBX_MASK` | `.ssh .gnupg .aws` | `$HOME`-relative paths masked by default |
-| `SBX_NPM_REGISTRY` | unset | npm registry URL/hostname used by the CodeBuddy installer |
+| `SBX_NPM_REGISTRY` | unset | npm registry URL/hostname used by the Claude and CodeBuddy installers |
 | `SBX_DIR` | script directory | Internal: resolved from `BASH_SOURCE` so wrappers find `sbx-lib.sh` |
 
 Environment forwarding: after `--clearenv`, the scripts forward a fixed
