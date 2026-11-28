@@ -19,7 +19,6 @@ run() {
   output=$("$@" 2>&1) || rc=$?
   status=$rc
 }
-# shellcheck enable=SC2034
 setup() { :; }
 teardown() { :; }
 
